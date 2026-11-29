@@ -22,10 +22,6 @@ public final class MlsRelay implements DeliveryService {
     private final ServerStore store;
     private ServerState state;
 
-    public MlsRelay() {
-        this(new InMemoryServerStore());
-    }
-
     public MlsRelay(ServerStore store) {
         this.store = store;
         state = store.load();

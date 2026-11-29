@@ -34,7 +34,11 @@ public final class MlsHttpServer implements Runnable {
 
     @Override
     public void run() {
-        var relay = store == null ? new MlsRelay() : new MlsRelay(new FileServerStore(store));
+        var relay = new MlsRelay(
+                store == null
+                        ? new InMemoryServerStore()
+                        : new FileServerStore(store)
+        );
         try (var server = bind(port, relay)) {
             System.out.println("MLS relay listening at http://127.0.0.1:" + server.port());
             server.server.onDispose().block();

@@ -4,6 +4,7 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import side.scratch.mls.CipherSuite;
 import side.scratch.mlsserver.FileServerStore;
+import side.scratch.mlsserver.InMemoryServerStore;
 import side.scratch.mlsserver.MlsHttpServer;
 import side.scratch.mlsserver.MlsRelay;
 
@@ -24,10 +25,10 @@ class ClientServerTest {
 
     @Test
     void twoClientsJoinAndReadQueuedMessagesAcrossACommitOverHttp() {
-        try (var server = MlsHttpServer.bind(0, new MlsRelay())) {
+        try (var server = MlsHttpServer.bind(0, new MlsRelay(new InMemoryServerStore()))) {
             var delivery = new HttpDeliveryService(URI.create("http://127.0.0.1:" + server.port()));
-            var alice = new MlsClient("alice", SUITE, delivery);
-            var bob = new MlsClient("bob", SUITE, delivery);
+            var alice = new MlsClient("alice", SUITE, delivery, new InMemoryClientStore());
+            var bob = new MlsClient("bob", SUITE, delivery, new InMemoryClientStore());
 
             String group = invite(alice, bob);
             alice.send(group, "before update");

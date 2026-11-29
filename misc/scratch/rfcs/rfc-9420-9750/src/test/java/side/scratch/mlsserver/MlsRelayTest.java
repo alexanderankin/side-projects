@@ -38,7 +38,7 @@ class MlsRelayTest {
 
     @Test
     void oneCommitWinsAndExactRetriesDoNotDuplicateTheWelcome() {
-        var relay = new MlsRelay();
+        var relay = new MlsRelay(new InMemoryServerStore());
         relay.createGroup(GROUP, "alice");
         var first = new Publication.Commit(id(), "alice", 0, WIRE, "bob", null, WIRE);
         var conflict = new Publication.Commit(id(), "alice", 0, WIRE, "carol", null, WIRE);

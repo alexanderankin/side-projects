@@ -36,10 +36,6 @@ public final class MlsClient {
     private Outgoing pendingPublication;
     private boolean unsaved;
 
-    public MlsClient(String id, CipherSuite suite, DeliveryService delivery) {
-        this(id, suite, delivery, new InMemoryClientStore());
-    }
-
     public MlsClient(String id, CipherSuite suite, DeliveryService delivery, ClientStore store) {
         this.delivery = delivery;
         this.store = store;
