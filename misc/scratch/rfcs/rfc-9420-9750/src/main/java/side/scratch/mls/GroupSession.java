@@ -5,6 +5,7 @@ import lombok.SneakyThrows;
 import lombok.extern.slf4j.Slf4j;
 import org.bouncycastle.mls.TreeKEM.LeafIndex;
 import org.bouncycastle.mls.TreeKEM.LeafNode;
+import org.bouncycastle.mls.TreeKEM.LeafNodeSource;
 import org.bouncycastle.mls.codec.AuthenticatedContent;
 import org.bouncycastle.mls.codec.ContentType;
 import org.bouncycastle.mls.codec.FramedContent;
@@ -25,7 +26,9 @@ import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 
-/** One device's live state for one group. The application transports the encoded MLS messages. */
+/**
+ * One device's live state for one group. The application transports the encoded MLS messages.
+ */
 @Slf4j
 public final class GroupSession {
     private static final Group.CommitParameters MEMBER_COMMIT = new Group.CommitParameters(Group.NORMAL_COMMIT_PARAMS);
@@ -71,7 +74,9 @@ public final class GroupSession {
         }
     }
 
-    /** Compare through an authenticated channel to check that two members see the same epoch. */
+    /**
+     * Compare through an authenticated channel to check that two members see the same epoch.
+     */
     public byte[] getEpochAuthenticator() {
         synchronized (suite) {
             return activeEpoch().group.getEpochAuthenticator().clone();
@@ -105,7 +110,9 @@ public final class GroupSession {
         }
     }
 
-    /** An empty Commit still carries an UpdatePath and introduces fresh entropy. */
+    /**
+     * An empty Commit still carries an UpdatePath and introduces fresh entropy.
+     */
     public PreparedCommit prepareUpdate() {
         synchronized (suite) {
             return stage(activeEpoch(), List.of(), false);
@@ -136,7 +143,9 @@ public final class GroupSession {
         }
     }
 
-    /** Feed the winning Commit back to the author as well as to the other devices. */
+    /**
+     * Feed the winning Commit back to the author as well as to the other devices.
+     */
     public void applyCommit(byte[] wire) {
         synchronized (suite) {
             var epoch = activeEpoch();
@@ -196,8 +205,10 @@ public final class GroupSession {
                 var auth = message.privateMessage.unprotect(suite.engine(), epoch.keys,
                         epoch.group.getKeySchedule().senderDataSecret.value());
                 var sender = verifySender(epoch, auth);
+                var content = auth.getContent();
+                epoch.keys.consumeReceived(content.getSender().getSender());
                 return new ReceivedMessage(Credentials.deviceId(sender),
-                        auth.getContent().getAuthenticated_data(), auth.getContent().getContentBytes());
+                        content.getAuthenticated_data(), content.getContentBytes());
             } catch (MlsException e) {
                 throw e;
             } catch (Exception e) {
@@ -232,16 +243,19 @@ public final class GroupSession {
         return leaf;
     }
 
-    private boolean validateCommit(Epoch epoch, FramedContent content, LeafNode sender) {
+    private boolean validateCommit(Epoch epoch, FramedContent content, LeafNode sender) throws Exception {
         var commit = content.getCommit();
         var path = commit.getUpdatePath();
         if (path == null || commit.getProposals().size() > 1) {
             throw new MlsException("Expected a Commit with an UpdatePath and at most one inline proposal");
         }
         var updated = path.getLeafNode();
-        if (!Credentials.deviceId(sender).equals(Credentials.deviceId(updated))
-                || !Arrays.equals(sender.getSignatureKey(), updated.getSignatureKey())) {
-            throw new MlsException("An UpdatePath must preserve the member's identity and signing key");
+        LeafIndex author = content.getSender().getSender();
+        if (updated.getSource() != LeafNodeSource.COMMIT
+                || !Credentials.deviceId(sender).equals(Credentials.deviceId(updated))
+                || !Arrays.equals(sender.getSignatureKey(), updated.getSignatureKey())
+                || !updated.verify(suite.engine(), updated.toBeSigned(groupId, author.value()))) {
+            throw new MlsException("Invalid UpdatePath leaf for the member");
         }
         if (commit.getProposals().isEmpty()) {
             return false;
@@ -263,7 +277,7 @@ public final class GroupSession {
             }
             case REMOVE -> {
                 LeafIndex target = proposal.getRemove().removed;
-                if (target.equals(content.getSender().getSender()) || !epoch.members.containsValue(target)) {
+                if (target.equals(author) || !epoch.members.containsValue(target)) {
                     throw new MlsException("Invalid Remove target");
                 }
                 yield target.equals(epoch.group.getIndex());

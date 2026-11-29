@@ -19,7 +19,9 @@ import java.time.Instant;
 import java.util.List;
 import java.util.Objects;
 
-/** Local device identity. Signature keys are separate from the HPKE init and leaf keys. */
+/**
+ * Local device identity. Signature keys are separate from the HPKE init and leaf keys.
+ */
 public final class MlsDevice {
     static final SecureRandom RANDOM = new SecureRandom();
 
@@ -47,7 +49,9 @@ public final class MlsDevice {
         return signaturePublicKey.clone();
     }
 
-    /** Keeps the private init and leaf keys on the device while the KeyPackage can be published. */
+    /**
+     * Keeps the private init and leaf keys on the device while the KeyPackage can be published.
+     */
     @SneakyThrows
     public JoinRequest issueKeyPackage() {
         synchronized (suite) {
@@ -62,7 +66,9 @@ public final class MlsDevice {
         }
     }
 
-    /** Group IDs are opaque and randomly generated here. An invitation pins the expected ID. */
+    /**
+     * Group IDs are opaque and randomly generated here. An invitation pins the expected ID.
+     */
     @SneakyThrows
     public GroupSession createGroup() {
         synchronized (suite) {

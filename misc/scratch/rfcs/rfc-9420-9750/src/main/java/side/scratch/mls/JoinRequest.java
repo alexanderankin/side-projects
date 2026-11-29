@@ -34,7 +34,9 @@ public final class JoinRequest {
         return publishedKeyPackage.clone();
     }
 
-    /** Pass the group and inviter from a trusted invitation. Successful use consumes this request. */
+    /**
+     * Pass the group and inviter from a trusted invitation. Successful use consumes this request.
+     */
     public GroupSession acceptWelcome(byte[] expectedGroupId, String expectedInviter, byte[] wire) {
         Credentials.validateId(expectedInviter);
         synchronized (suite) {
