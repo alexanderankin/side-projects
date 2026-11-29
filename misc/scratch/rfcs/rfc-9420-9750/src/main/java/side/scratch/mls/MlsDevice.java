@@ -34,15 +34,36 @@ public final class MlsDevice {
     private final AuthenticationService authentication;
 
     public MlsDevice(String id, CipherSuite suite, AuthenticationService authentication) {
-        this.id = Credentials.validateId(id);
+        this(id, suite, authentication, null);
+    }
+
+    public static MlsDevice restoreIdentity(String id, CipherSuite suite, AuthenticationService authentication,
+                                            byte[] privateKey) {
+        return new MlsDevice(id, suite, authentication, Objects.requireNonNull(privateKey));
+    }
+
+    private MlsDevice(String id, CipherSuite suite, AuthenticationService authentication, byte[] privateKey) {
+        this.id = validateDeviceId(id);
         this.suite = Objects.requireNonNull(suite);
         this.authentication = Objects.requireNonNull(authentication);
         synchronized (suite) {
             var engine = suite.engine();
-            var signatureKey = engine.generateSignatureKeyPair();
+            var signatureKey = privateKey == null ? engine.generateSignatureKeyPair()
+                    : engine.deserializeSignaturePrivateKey(privateKey.clone());
             signaturePrivateKey = engine.serializeSignaturePrivateKey(signatureKey.getPrivate());
             signaturePublicKey = engine.serializeSignaturePublicKey(signatureKey.getPublic());
         }
+    }
+
+    public static String validateDeviceId(String id) {
+        return Credentials.validateId(id);
+    }
+
+    /**
+     * Export only to private client storage. This key authenticates the device across sessions.
+     */
+    public byte[] exportSignaturePrivateKey() {
+        return signaturePrivateKey.clone();
     }
 
     public byte[] getSignaturePublicKey() {

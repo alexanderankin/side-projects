@@ -3,7 +3,32 @@ plugins {
     id 'conventions'
 }
 
+configurations {
+    mlsServerRuntime {
+        canBeConsumed = false
+        canBeResolved = true
+    }
+    itestRuntimeOnly.extendsFrom(mlsServerRuntime)
+}
+
+def reactorHttp = 'io.projectreactor.netty:reactor-netty-http:1.3.8'
+
 dependencies {
     implementation 'org.bouncycastle:bcmls-jdk18on:1.87'
     implementation 'org.slf4j:slf4j-api:2.0.17'
+    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+    implementation 'info.picocli:picocli:4.7.7'
+    compileOnly reactorHttp
+    mlsServerRuntime reactorHttp
+}
+
+tasks.register('mlsClient', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath
+    mainClass = 'side.scratch.mlsclient.MlsCli'
+    standardInput = System.in
+}
+
+tasks.register('mlsServer', JavaExec) {
+    classpath = sourceSets.main.runtimeClasspath + configurations.mlsServerRuntime
+    mainClass = 'side.scratch.mlsserver.MlsHttpServer'
 }

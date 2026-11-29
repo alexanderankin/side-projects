@@ -83,8 +83,12 @@ public final class GroupSession {
         }
     }
 
-    @SneakyThrows
     public PreparedCommit prepareAdd(byte[] keyPackageWire) {
+        return prepareAdd(null, keyPackageWire);
+    }
+
+    @SneakyThrows
+    public PreparedCommit prepareAdd(String expectedDevice, byte[] keyPackageWire) {
         synchronized (suite) {
             var epoch = activeEpoch();
             var keyPackage = MlsWire.decode(keyPackageWire, WireFormat.mls_key_package).keyPackage;
@@ -92,6 +96,9 @@ public final class GroupSession {
                 throw new MlsException("KeyPackage uses a different cipher suite");
             }
             String device = Credentials.requireTrusted(keyPackage.getLeafNode(), suite, authentication);
+            if (expectedDevice != null && !expectedDevice.equals(device)) {
+                throw new MlsException("KeyPackage belongs to another device");
+            }
             if (epoch.members.containsKey(device)) {
                 throw new MlsException("Device is already a member");
             }

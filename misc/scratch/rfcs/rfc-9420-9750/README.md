@@ -30,3 +30,21 @@ The sample uses basic credentials, public member commits with inline proposals, 
 This code studies MLS for the group side of a Signal-style application. Signal documents its own asynchronous session establishment and ratcheting in the PQXDH and Double Ratchet specifications. [Signal PQXDH](https://signal.org/docs/specifications/pqxdh/) · [Signal Double Ratchet and Triple Ratchet](https://signal.org/docs/specifications/doubleratchet/)
 
 The local `rfc9750.txt` covers the MLS architecture. The file named `rfc9240.txt` covers ALTO property maps. [MLS protocol text, RFC 9420](https://www.rfc-editor.org/rfc/rfc9420.txt)
+
+## Run the client and relay
+
+From the repo root, run the relay and two copies of the interactive CLI in separate terminals.
+
+```sh
+./gradlew :misc:scratch:rfcs:rfc-9420-9750:mlsServer
+./gradlew :misc:scratch:rfcs:rfc-9420-9750:mlsClient --args='--device alice'
+./gradlew :misc:scratch:rfcs:rfc-9420-9750:mlsClient --args='--device bob'
+```
+
+1. Run `key` on each client. Exchange the output through a trusted channel and pin it with `trust DEVICE PUBLIC_KEY`.
+2. Alice runs `create` and shares the printed group ID. Bob runs `expect-invite GROUP alice` and `publish-key`.
+3. Alice runs `add GROUP bob`. Both run `sync`, then use `send GROUP hello`, `sync`, and `history`. Run `sync` after `add`, `remove`, and `update` to apply the ordered Commit locally. A lost Add can use a fresh KeyPackage from `publish-key --replace`.
+
+Both commands default to memory. Add `--store PATH` inside `--args` for a POSIX file snapshot, with a separate path per process. The relay persists its queue, epoch order, available and spent KeyPackages, and publication IDs. The client restores its signing identity, pins, delivery cursor for that relay, and plaintext history from an owner-only file. Keep the CLI running to retain its live group and pending Welcome state. After a client restart, an existing member can remove and re-invite that device to establish a fresh session. The HTTP relay listens on loopback and assumes trusted local callers.
+
+The [client/relay integration tests](src/itest/java/side/scratch/mlsclient/ClientServerTest.java) exercise real HTTP delivery and a relay restart. The client uses the JDK HTTP client, and Reactor appears only in [MlsHttpServer](src/main/java/side/scratch/mlsserver/MlsHttpServer.java).
