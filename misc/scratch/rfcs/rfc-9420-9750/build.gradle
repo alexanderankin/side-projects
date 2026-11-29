@@ -1,3 +1,9 @@
 plugins {
-    id 'spring-conventions'
+    id 'java-library'
+    id 'conventions'
+}
+
+dependencies {
+    implementation 'org.bouncycastle:bcmls-jdk18on:1.87'
+    implementation 'org.slf4j:slf4j-api:2.0.17'
 }
