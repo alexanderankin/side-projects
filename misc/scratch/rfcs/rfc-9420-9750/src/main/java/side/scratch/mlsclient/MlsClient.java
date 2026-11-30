@@ -67,7 +67,7 @@ public final class MlsClient {
         if (previous != null && !previous.equals(canonical)) {
             throw new IllegalArgumentException("A different key is already pinned for " + other);
         }
-        var next = state.copy().setTrustedKeys(trusted);
+        var next = state.toBuilder().trustedKeys(Map.copyOf(trusted)).build();
         store.save(next);
         state = next;
         unsaved = false;
@@ -240,9 +240,9 @@ public final class MlsClient {
     private void mark(long cursor, ClientState.Message message) {
         var history = new ArrayList<>(state.getHistory());
         if (message != null) {
-            history.add(message.copy());
+            history.add(message.toBuilder().build());
         }
-        state = state.copy().setCursor(cursor).setHistory(history);
+        state = state.toBuilder().cursor(cursor).history(List.copyOf(history)).build();
         unsaved = true;
         savePending();
     }
@@ -255,7 +255,7 @@ public final class MlsClient {
     }
 
     public List<ClientState.Message> history() {
-        return state.getHistory().stream().map(ClientState.Message::copy).toList();
+        return state.getHistory().stream().map(message -> message.toBuilder().build()).toList();
     }
 
     public List<String> groups() {

@@ -1,6 +1,10 @@
 package side.scratch.mlsclient;
 
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.ToString;
 import lombok.experimental.Accessors;
 import side.scratch.mls.CipherSuite;
@@ -10,13 +14,18 @@ import java.util.Map;
 
 @Data
 @Accessors(chain = true)
+@Builder(toBuilder = true)
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 @ToString(onlyExplicitlyIncluded = true)
 public final class ClientState {
     private String device;
     private CipherSuite suite;
     private String privateKey;
+    @Builder.Default
     private Map<String, String> trustedKeys = Map.of();
     private long cursor;
+    @Builder.Default
     private List<Message> history = List.of();
 
     public ClientState setTrustedKeys(Map<String, String> trustedKeys) {
@@ -29,26 +38,15 @@ public final class ClientState {
         return this;
     }
 
-    ClientState copy() {
-        return new ClientState()
-                .setDevice(device)
-                .setSuite(suite)
-                .setPrivateKey(privateKey)
-                .setTrustedKeys(trustedKeys)
-                .setCursor(cursor)
-                .setHistory(history);
-    }
-
     @Data
     @Accessors(chain = true)
+    @Builder(toBuilder = true)
+    @NoArgsConstructor
+    @AllArgsConstructor(access = AccessLevel.PRIVATE)
     @ToString(onlyExplicitlyIncluded = true)
     public static final class Message {
         private String groupId;
         private String sender;
         private String text;
-
-        Message copy() {
-            return new Message().setGroupId(groupId).setSender(sender).setText(text);
-        }
     }
 }

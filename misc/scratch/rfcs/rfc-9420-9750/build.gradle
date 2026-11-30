@@ -1,6 +1,9 @@
+import com.github.jengelman.gradle.plugins.shadow.tasks.ShadowJar
+
 plugins {
     id 'java-library'
     id 'conventions'
+    id 'com.gradleup.shadow'
 }
 
 configurations {
@@ -15,7 +18,7 @@ def reactorHttp = 'io.projectreactor.netty:reactor-netty-http:1.3.8'
 dependencies {
     implementation 'org.bouncycastle:bcmls-jdk18on:1.87'
     implementation 'org.slf4j:slf4j-api:2.0.17'
-    implementation 'com.fasterxml.jackson.core:jackson-databind:2.22.3'
+    implementation 'tools.jackson.core:jackson-databind:3.1.7'
     implementation 'info.picocli:picocli:4.7.7'
     compileOnly reactorHttp
     mlsServerRuntime reactorHttp
@@ -32,4 +35,46 @@ tasks.register('mlsClient', JavaExec) {
 tasks.register('mlsServer', JavaExec) {
     classpath = sourceSets.main.runtimeClasspath + configurations.mlsServerRuntime
     mainClass = 'side.scratch.mlsserver.MlsHttpServer'
+}
+
+tasks.withType(ShadowJar).configureEach {
+    exclude 'META-INF/*.SF', 'META-INF/*.RSA', 'META-INF/*.DSA', 'META-INF/SIG-*'
+    exclude 'module-info.class', 'META-INF/versions/**/module-info.class'
+    mergeServiceFiles()
+    filesMatching('META-INF/services/**') {
+        duplicatesStrategy = DuplicatesStrategy.INCLUDE
+    }
+}
+
+def mlsClientShadowJar = tasks.register('mlsClientShadowJar', ShadowJar) {
+    group = 'build'
+    description = 'Builds the runnable MLS client JAR.'
+    archiveFileName = 'mls-client.jar'
+    from sourceSets.main.output
+    configurations.add(project.configurations.runtimeClasspath)
+    exclude 'side/scratch/mlsserver/**'
+    manifest.attributes('Main-Class': 'side.scratch.mlsclient.MlsCli')
+}
+
+def mlsServerShadowJar = tasks.register('mlsServerShadowJar', ShadowJar) {
+    group = 'build'
+    description = 'Builds the runnable MLS relay JAR.'
+    archiveFileName = 'mls-server.jar'
+    from sourceSets.main.output
+    configurations.addAll(project.configurations.runtimeClasspath, project.configurations.mlsServerRuntime)
+    exclude 'side/scratch/mlsclient/**'
+    manifest.attributes('Main-Class': 'side.scratch.mlsserver.MlsHttpServer')
+}
+
+shadow {
+    addShadowVariantIntoJavaComponent = false
+}
+
+tasks.named('shadowJar') {
+    enabled = false
+    dependsOn(mlsClientShadowJar, mlsServerShadowJar)
+}
+
+tasks.named('assemble') {
+    dependsOn(mlsClientShadowJar, mlsServerShadowJar)
 }

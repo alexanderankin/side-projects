@@ -43,7 +43,7 @@ class MlsRelayTest {
         var first = new Publication.Commit().setId(id()).setSender("alice").setWire(WIRE).setAdded("bob").setWelcome(WIRE);
         var conflict = new Publication.Commit().setId(id()).setSender("alice").setWire(WIRE).setAdded("carol").setWelcome(WIRE);
 
-        var retry = first.copy();
+        var retry = first.toBuilder().build();
         assertTrue(relay.publish(GROUP, first));
         first.setAdded("carol");
         assertTrue(relay.publish(GROUP, retry));

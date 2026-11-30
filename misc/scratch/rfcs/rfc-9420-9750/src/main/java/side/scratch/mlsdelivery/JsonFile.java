@@ -1,5 +1,7 @@
 package side.scratch.mlsdelivery;
 
+import tools.jackson.core.JacksonException;
+
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.channels.Channels;
@@ -32,6 +34,8 @@ public final class JsonFile<T> {
             return result;
         } catch (NoSuchFileException e) {
             return initial;
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Could not parse " + path, e);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not read " + path, e);
         }
@@ -53,6 +57,8 @@ public final class JsonFile<T> {
             } finally {
                 Files.deleteIfExists(temp);
             }
+        } catch (JacksonException e) {
+            throw new IllegalStateException("Could not encode " + path, e);
         } catch (IOException e) {
             throw new UncheckedIOException("Could not write " + path, e);
         }

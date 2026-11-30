@@ -11,9 +11,9 @@ import reactor.netty.http.server.HttpServerResponse;
 import side.scratch.mlsdelivery.DeliveryService;
 import side.scratch.mlsdelivery.Json;
 import side.scratch.mlsdelivery.Publication;
+import tools.jackson.core.JacksonException;
 
 import java.io.ByteArrayOutputStream;
-import java.io.IOException;
 import java.nio.file.Path;
 import java.util.concurrent.Callable;
 
@@ -96,7 +96,7 @@ public final class MlsHttpServer implements Runnable {
                     throw new IllegalArgumentException("Request body is required");
                 }
                 return value;
-            } catch (IOException e) {
+            } catch (JacksonException e) {
                 throw new IllegalArgumentException("Invalid request JSON", e);
             }
         });

@@ -1,6 +1,10 @@
 package side.scratch.mlsserver;
 
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 import side.scratch.mlsdelivery.Delivery;
 import side.scratch.mlsdelivery.Publication;
@@ -11,10 +15,17 @@ import java.util.Set;
 
 @Data
 @Accessors(chain = true)
+@Builder(toBuilder = true)
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public final class ServerState {
+    @Builder.Default
     private Map<String, Group> groups = Map.of();
+    @Builder.Default
     private Map<String, KeyPackage> packages = Map.of();
+    @Builder.Default
     private List<Mail> mailbox = List.of();
+    @Builder.Default
     private Map<String, Accepted> accepted = Map.of();
 
     public ServerState setGroups(Map<String, Group> groups) {
@@ -35,10 +46,6 @@ public final class ServerState {
     public ServerState setAccepted(Map<String, Accepted> accepted) {
         this.accepted = Map.copyOf(accepted);
         return this;
-    }
-
-    ServerState copy() {
-        return new ServerState().setGroups(groups).setPackages(packages).setMailbox(mailbox).setAccepted(accepted);
     }
 
     @Data

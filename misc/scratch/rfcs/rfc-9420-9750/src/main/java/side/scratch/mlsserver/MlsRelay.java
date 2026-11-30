@@ -12,6 +12,7 @@ import java.util.ArrayList;
 import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -40,7 +41,7 @@ public final class MlsRelay implements DeliveryService {
         }
         var groups = new HashMap<>(state.getGroups());
         groups.put(groupId, new ServerState.Group().setCreator(creator).setMembers(Set.of(creator)));
-        save(state.copy().setGroups(groups));
+        save(state.toBuilder().groups(Map.copyOf(groups)).build());
     }
 
     @Override
@@ -75,7 +76,7 @@ public final class MlsRelay implements DeliveryService {
     private void savePackage(String device, ServerState.KeyPackage keyPackage) {
         var packages = new HashMap<>(state.getPackages());
         packages.put(device, keyPackage);
-        save(state.copy().setPackages(packages));
+        save(state.toBuilder().packages(Map.copyOf(packages)).build());
     }
 
     @Override
@@ -98,13 +99,14 @@ public final class MlsRelay implements DeliveryService {
         DeliveryEncoding.decode(publication.getWire());
         var groups = new HashMap<>(state.getGroups());
         var mailbox = new ArrayList<>(state.getMailbox());
-        switch (publication) {
+        Publication acceptedPublication = switch (publication) {
             case Publication.Application app -> {
                 for (String member : group.getMembers()) {
                     if (!member.equals(app.getSender())) {
                         deliver(mailbox, member, groupId, app.getSender(), Delivery.Kind.APPLICATION, app.getWire());
                     }
                 }
+                yield app.toBuilder().build();
             }
             case Publication.Commit commit -> {
                 var next = applyChange(group, commit);
@@ -115,11 +117,12 @@ public final class MlsRelay implements DeliveryService {
                     deliver(mailbox, commit.getAdded(), groupId, commit.getSender(), Delivery.Kind.WELCOME, commit.getWelcome());
                 }
                 groups.put(groupId, next);
+                yield commit.toBuilder().build();
             }
-        }
+        };
         var accepted = new HashMap<>(state.getAccepted());
-        accepted.put(id, new ServerState.Accepted().setGroupId(groupId).setPublication(publication.copy()));
-        save(state.copy().setGroups(groups).setMailbox(mailbox).setAccepted(accepted));
+        accepted.put(id, new ServerState.Accepted().setGroupId(groupId).setPublication(acceptedPublication));
+        save(state.toBuilder().groups(Map.copyOf(groups)).mailbox(List.copyOf(mailbox)).accepted(Map.copyOf(accepted)).build());
         return true;
     }
 
@@ -160,7 +163,7 @@ public final class MlsRelay implements DeliveryService {
                 .filter(mail -> mail.getRecipient().equals(device))
                 .map(ServerState.Mail::getDelivery)
                 .limit(16)
-                .map(Delivery::copy)
+                .map(delivery -> delivery.toBuilder().build())
                 .toList();
     }
 

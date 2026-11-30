@@ -1,10 +1,17 @@
 package side.scratch.mlsdelivery;
 
+import lombok.AccessLevel;
+import lombok.AllArgsConstructor;
+import lombok.Builder;
 import lombok.Data;
+import lombok.NoArgsConstructor;
 import lombok.experimental.Accessors;
 
 @Data
 @Accessors(chain = true)
+@Builder(toBuilder = true)
+@NoArgsConstructor
+@AllArgsConstructor(access = AccessLevel.PRIVATE)
 public final class Delivery {
     public enum Kind { APPLICATION, COMMIT, WELCOME }
 
@@ -13,8 +20,4 @@ public final class Delivery {
     private String sender;
     private Kind kind;
     private String wire;
-
-    public Delivery copy() {
-        return new Delivery().setSequence(sequence).setGroupId(groupId).setSender(sender).setKind(kind).setWire(wire);
-    }
 }
