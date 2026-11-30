@@ -48,4 +48,13 @@ java -jar misc/scratch/rfcs/rfc-9420-9750/build/libs/mls-client.jar --device bob
 
 Both commands default to memory. Pass `--store PATH` for a POSIX file snapshot, with a separate path per process. The relay persists its queue, epoch order, available and spent KeyPackages, and publication IDs. The client restores its signing identity, pins, delivery cursor for that relay, and plaintext history from an owner-only file. Keep the CLI running to retain its live group and pending Welcome state. After a client restart, an existing member can remove and re-invite that device to establish a fresh session. The HTTP relay listens on loopback and assumes trusted local callers.
 
+For scripts, use `-- COMMAND [ARGS...]` to run one command without reading stdin. Use `--batch` to read one command per line from stdin until EOF or `exit`. Batch mode skips the startup help and exits with the status of the first failing command.
+
+```sh
+java -jar build/libs/mls-client.jar --device alice --store alice.json -- key
+java -jar build/libs/mls-client.jar --device alice --store alice.json --batch < alice.commands
+```
+
+Run these from this module directory. Use one running batch process per device for commands that share a live MLS session, including accepting a Welcome and sending to the joined group.
+
 The [client/relay integration tests](src/itest/java/side/scratch/mlsclient/ClientServerTest.java) exercise real HTTP delivery and a relay restart. The client uses the JDK HTTP client, and Reactor appears only in [MlsHttpServer](src/main/java/side/scratch/mlsserver/MlsHttpServer.java).

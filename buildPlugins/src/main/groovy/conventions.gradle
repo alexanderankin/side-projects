@@ -59,11 +59,14 @@ dependencies {
         [
                 ['org.slf4j:slf4j-bom', '2.0.17'],
                 // https://mvnrepository.com/artifact/org.bouncycastle/bcprov-jdk18on
-                ['org.bouncycastle:bcprov-jdk18on', '1.84'],
+                ['org.bouncycastle:bcprov-jdk18on', '1.87'],
                 // https://mvnrepository.com/artifact/org.bouncycastle/bcpkix-jdk18on
-                ['org.bouncycastle:bcpkix-jdk18on', '1.84'],
-                ['org.bouncycastle:bcprov-debug-jdk18on', '1.84'],
-                ['org.bouncycastle:bcpkix-debug-jdk18on', '1.84'],
+                ['org.bouncycastle:bcpkix-jdk18on', '1.87'],
+                // https://mvnrepository.com/artifact/org.bouncycastle/bcmls-jdk18on
+                ['org.bouncycastle:bcmls-jdk18on', '1.87'],
+                ['org.bouncycastle:bcprov-debug-jdk18on', '1.87'],
+                ['org.bouncycastle:bcpkix-debug-jdk18on', '1.87'],
+                ['org.bouncycastle:bcmls-debug-jdk18on', '1.87'],
                 ['com.nimbusds:nimbus-jose-jwt', '9.37.4'],
                 // https://mvnrepository.com/artifact/commons-codec/commons-codec
                 ['commons-codec:commons-codec', '1.23.0'],

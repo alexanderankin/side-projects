@@ -13,15 +13,7 @@ import side.scratch.mlsdelivery.DeliveryService;
 import side.scratch.mlsdelivery.Publication;
 
 import java.nio.charset.StandardCharsets;
-import java.util.ArrayList;
-import java.util.Arrays;
-import java.util.HashMap;
-import java.util.HashSet;
-import java.util.HexFormat;
-import java.util.List;
-import java.util.Map;
-import java.util.Set;
-import java.util.UUID;
+import java.util.*;
 
 /**
  * Single-device client. Keep this instance alive while enrolled in active groups.
@@ -234,7 +226,7 @@ public final class MlsClient {
         }
         var opened = session.decrypt(wire);
         return new ClientState.Message().setGroupId(id).setSender(opened.getSender())
-                .setText(new String(opened.getPlaintext(), StandardCharsets.UTF_8));
+                .setText(new String(Objects.requireNonNull(opened.getPlaintext()), StandardCharsets.UTF_8));
     }
 
     private void mark(long cursor, ClientState.Message message) {

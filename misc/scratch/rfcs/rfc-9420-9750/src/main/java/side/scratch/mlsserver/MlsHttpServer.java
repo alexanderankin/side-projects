@@ -1,5 +1,6 @@
 package side.scratch.mlsserver;
 
+import info.ankin.projects.picocli.logback.verbosity.LogbackVerbosityMixin;
 import lombok.extern.slf4j.Slf4j;
 import picocli.CommandLine;
 import reactor.core.publisher.Mono;
@@ -27,6 +28,9 @@ public final class MlsHttpServer implements Runnable {
 
     @CommandLine.Option(names = "--store")
     private Path store;
+
+    @CommandLine.Mixin
+    LogbackVerbosityMixin logbackVerbosityMixin;
 
     public static void main(String[] args) {
         System.exit(new CommandLine(new MlsHttpServer()).execute(args));

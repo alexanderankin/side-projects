@@ -1,10 +1,6 @@
 package side.scratch.mlsdelivery;
 
-import lombok.AccessLevel;
-import lombok.AllArgsConstructor;
-import lombok.Builder;
-import lombok.Data;
-import lombok.NoArgsConstructor;
+import lombok.*;
 import lombok.experimental.Accessors;
 
 @Data
@@ -13,11 +9,11 @@ import lombok.experimental.Accessors;
 @NoArgsConstructor
 @AllArgsConstructor(access = AccessLevel.PRIVATE)
 public final class Delivery {
-    public enum Kind { APPLICATION, COMMIT, WELCOME }
-
     private long sequence;
     private String groupId;
     private String sender;
     private Kind kind;
     private String wire;
+
+    public enum Kind { APPLICATION, COMMIT, WELCOME }
 }

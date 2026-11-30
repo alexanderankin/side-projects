@@ -3,18 +3,24 @@ package side.scratch.mlsclient;
 import lombok.RequiredArgsConstructor;
 import picocli.CommandLine;
 import picocli.CommandLine.Command;
+import picocli.CommandLine.ExitCode;
+import picocli.CommandLine.Model.CommandSpec;
 import picocli.CommandLine.Option;
 import picocli.CommandLine.Parameters;
+import picocli.CommandLine.Spec;
 import side.scratch.mls.CipherSuite;
 
 import java.io.PrintWriter;
+import java.io.UncheckedIOException;
 import java.net.URI;
 import java.nio.charset.StandardCharsets;
 import java.nio.file.Path;
 import java.util.Scanner;
+import java.util.concurrent.Callable;
 
-@Command(name = "mls-client", mixinStandardHelpOptions = true, description = "Open an interactive MLS client.")
-public final class MlsCli implements Runnable {
+@Command(name = "mls-client", mixinStandardHelpOptions = true, showEndOfOptionsDelimiterInUsageHelp = true,
+        description = "Run one MLS command, or read commands from stdin.")
+public final class MlsCli implements Callable<Integer> {
     @Option(names = "--device", required = true)
     private String device;
 
@@ -27,31 +33,61 @@ public final class MlsCli implements Runnable {
     @Option(names = "--store")
     private Path store;
 
+    @Option(names = "--batch", description = "Read one command per line from stdin and stop at the first error.")
+    private boolean batch;
+
+    @Parameters(arity = "0..*", paramLabel = "COMMAND", description = "Run a single command and exit. Put its arguments after --.")
+    private String[] command = {};
+
+    @Spec
+    private CommandSpec spec;
+
     public static void main(String[] args) {
-        System.exit(new CommandLine(new MlsCli()).execute(args));
+        System.exit(new CommandLine(new MlsCli()).setExpandAtFiles(false).execute(args));
     }
 
     @Override
-    public void run() {
+    public Integer call() {
+        var cli = spec.commandLine();
+        if (batch && command.length > 0) {
+            cli.getErr().println("Choose --batch or a single command");
+            return ExitCode.USAGE;
+        }
         ClientStore persistence = store == null ? new InMemoryClientStore() : new FileClientStore(store);
         var client = new MlsClient(device, suite, new HttpDeliveryService(server), persistence);
-        var out = new PrintWriter(System.out, true, StandardCharsets.UTF_8);
-        var commands = new CommandLine(new SessionCommands(client, out)).setOut(out)
-                .setExecutionExceptionHandler((error, cli, parse) -> {
-                    cli.getErr().println(error.getMessage());
-                    return 1;
+        var out = cli.getOut();
+        var commands = new CommandLine(new SessionCommands(client, out))
+                .setOut(out)
+                .setErr(cli.getErr())
+                .setExpandAtFiles(false)
+                .setExecutionExceptionHandler((error, failedCommand, _) -> {
+                    failedCommand.getErr().println(error.getMessage());
+                    return ExitCode.SOFTWARE;
                 });
-        try (var input = new Scanner(System.in, StandardCharsets.UTF_8)) {
+        if (command.length > 0) {
+            return commands.execute(command);
+        }
+        if (!batch) {
             commands.usage(out);
+        }
+        try (var input = new Scanner(System.in, StandardCharsets.UTF_8)) {
             while (input.hasNextLine()) {
                 String line = input.nextLine().strip();
                 if (line.equals("exit")) {
-                    return;
+                    return ExitCode.OK;
                 }
                 if (!line.isEmpty()) {
-                    commands.execute(line.split("\\s+"));
+                    // commands.execute(org.apache.commons.exec.CommandLine.parse("\\s+").toStrings());
+                    int status = commands.execute(line.split("\\s+"));
+                    if (batch && status != ExitCode.OK) {
+                        return status;
+                    }
                 }
             }
+            if (input.ioException() != null) {
+                throw new UncheckedIOException(input.ioException());
+            }
+            return ExitCode.OK;
         }
     }
 

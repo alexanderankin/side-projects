@@ -92,8 +92,9 @@ public final class MlsRelay implements DeliveryService {
             return previous.equals(new ServerState.Accepted().setGroupId(groupId).setPublication(publication));
         }
         var group = state.getGroups().get(groupId);
-        if (group == null || group.getEpoch() != publication.getEpoch()
-                || !group.getMembers().contains(publication.getSender())) {
+        if (group == null ||
+                group.getEpoch() != publication.getEpoch() ||
+                !group.getMembers().contains(publication.getSender())) {
             return false;
         }
         DeliveryEncoding.decode(publication.getWire());
