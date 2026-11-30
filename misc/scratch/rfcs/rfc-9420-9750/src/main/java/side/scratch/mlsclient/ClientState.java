@@ -2,38 +2,53 @@ package side.scratch.mlsclient;
 
 import lombok.Data;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 import side.scratch.mls.CipherSuite;
 
-import java.beans.ConstructorProperties;
 import java.util.List;
 import java.util.Map;
 
 @Data
+@Accessors(chain = true)
 @ToString(onlyExplicitlyIncluded = true)
 public final class ClientState {
-    private final String device;
-    private final CipherSuite suite;
-    private final String privateKey;
-    private final Map<String, String> trustedKeys;
-    private final long cursor;
-    private final List<Message> history;
+    private String device;
+    private CipherSuite suite;
+    private String privateKey;
+    private Map<String, String> trustedKeys = Map.of();
+    private long cursor;
+    private List<Message> history = List.of();
 
-    @ConstructorProperties({"device", "suite", "privateKey", "trustedKeys", "cursor", "history"})
-    public ClientState(String device, CipherSuite suite, String privateKey, Map<String, String> trustedKeys,
-                       long cursor, List<Message> history) {
-        this.device = device;
-        this.suite = suite;
-        this.privateKey = privateKey;
+    public ClientState setTrustedKeys(Map<String, String> trustedKeys) {
         this.trustedKeys = Map.copyOf(trustedKeys);
-        this.cursor = cursor;
+        return this;
+    }
+
+    public ClientState setHistory(List<Message> history) {
         this.history = List.copyOf(history);
+        return this;
+    }
+
+    ClientState copy() {
+        return new ClientState()
+                .setDevice(device)
+                .setSuite(suite)
+                .setPrivateKey(privateKey)
+                .setTrustedKeys(trustedKeys)
+                .setCursor(cursor)
+                .setHistory(history);
     }
 
     @Data
+    @Accessors(chain = true)
     @ToString(onlyExplicitlyIncluded = true)
     public static final class Message {
-        private final String groupId;
-        private final String sender;
-        private final String text;
+        private String groupId;
+        private String sender;
+        private String text;
+
+        Message copy() {
+            return new Message().setGroupId(groupId).setSender(sender).setText(text);
+        }
     }
 }

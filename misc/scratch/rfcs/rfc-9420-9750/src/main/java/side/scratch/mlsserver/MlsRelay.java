@@ -39,8 +39,8 @@ public final class MlsRelay implements DeliveryService {
             return;
         }
         var groups = new HashMap<>(state.getGroups());
-        groups.put(groupId, new ServerState.Group(creator, 0, Set.of(creator)));
-        save(new ServerState(groups, state.getPackages(), state.getMailbox(), state.getAccepted()));
+        groups.put(groupId, new ServerState.Group().setCreator(creator).setMembers(Set.of(creator)));
+        save(state.copy().setGroups(groups));
     }
 
     @Override
@@ -50,7 +50,7 @@ public final class MlsRelay implements DeliveryService {
         var previous = state.getPackages().get(device);
         var spent = previous == null ? Set.<String>of() : previous.getSpent();
         if (!spent.contains(fingerprint(decoded))) {
-            savePackage(device, new ServerState.KeyPackage(DeliveryEncoding.encode(decoded), spent));
+            savePackage(device, new ServerState.KeyPackage().setWire(DeliveryEncoding.encode(decoded)).setSpent(spent));
         }
     }
 
@@ -63,7 +63,7 @@ public final class MlsRelay implements DeliveryService {
         }
         var spent = new HashSet<>(keyPackage.getSpent());
         spent.add(fingerprint(DeliveryEncoding.decode(keyPackage.getWire())));
-        savePackage(device, new ServerState.KeyPackage(null, spent));
+        savePackage(device, new ServerState.KeyPackage().setSpent(spent));
         return keyPackage.getWire();
     }
 
@@ -75,7 +75,7 @@ public final class MlsRelay implements DeliveryService {
     private void savePackage(String device, ServerState.KeyPackage keyPackage) {
         var packages = new HashMap<>(state.getPackages());
         packages.put(device, keyPackage);
-        save(new ServerState(state.getGroups(), packages, state.getMailbox(), state.getAccepted()));
+        save(state.copy().setPackages(packages));
     }
 
     @Override
@@ -88,7 +88,7 @@ public final class MlsRelay implements DeliveryService {
         String id = UUID.fromString(publication.getId()).toString();
         var previous = state.getAccepted().get(id);
         if (previous != null) {
-            return previous.equals(new ServerState.Accepted(groupId, publication));
+            return previous.equals(new ServerState.Accepted().setGroupId(groupId).setPublication(publication));
         }
         var group = state.getGroups().get(groupId);
         if (group == null || group.getEpoch() != publication.getEpoch()
@@ -118,8 +118,8 @@ public final class MlsRelay implements DeliveryService {
             }
         }
         var accepted = new HashMap<>(state.getAccepted());
-        accepted.put(id, new ServerState.Accepted(groupId, publication));
-        save(new ServerState(groups, state.getPackages(), mailbox, accepted));
+        accepted.put(id, new ServerState.Accepted().setGroupId(groupId).setPublication(publication.copy()));
+        save(state.copy().setGroups(groups).setMailbox(mailbox).setAccepted(accepted));
         return true;
     }
 
@@ -139,12 +139,14 @@ public final class MlsRelay implements DeliveryService {
                 && (commit.getRemoved().equals(commit.getSender()) || !members.remove(commit.getRemoved()))) {
             throw new IllegalArgumentException("Invalid removal target");
         }
-        return new ServerState.Group(group.getCreator(), group.getEpoch() + 1, members);
+        return new ServerState.Group().setCreator(group.getCreator()).setEpoch(group.getEpoch() + 1).setMembers(members);
     }
 
     private void deliver(List<ServerState.Mail> mailbox, String recipient, String groupId, String sender,
                          Delivery.Kind kind, String wire) {
-        mailbox.add(new ServerState.Mail(recipient, new Delivery(mailbox.size() + 1L, groupId, sender, kind, wire)));
+        var delivery = new Delivery().setSequence(mailbox.size() + 1L).setGroupId(groupId)
+                .setSender(sender).setKind(kind).setWire(wire);
+        mailbox.add(new ServerState.Mail().setRecipient(recipient).setDelivery(delivery));
     }
 
     @Override
@@ -158,6 +160,7 @@ public final class MlsRelay implements DeliveryService {
                 .filter(mail -> mail.getRecipient().equals(device))
                 .map(ServerState.Mail::getDelivery)
                 .limit(16)
+                .map(Delivery::copy)
                 .toList();
     }
 

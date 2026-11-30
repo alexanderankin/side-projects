@@ -1,6 +1,7 @@
 package side.scratch.mls;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.EnumSource;
 
@@ -82,9 +83,11 @@ class GroupSessionTest {
     @EnumSource(CipherSuite.class)
     void rejectsTamperedCommitAndKeepsStagedStateForTheAuthenticOne(CipherSuite suite) {
         var pair = pair(suite);
-        var update = pair.alice.prepareUpdate().getCommit();
+        var prepared = pair.alice.prepareUpdate();
+        var update = prepared.getCommit();
         var tampered = update.clone();
         tampered[tampered.length - 1] ^= 1;
+        prepared.setCommit(tampered);
 
         assertThrows(MlsException.class, () -> pair.alice.applyCommit(tampered));
         assertThrows(MlsException.class, () -> pair.bob.applyCommit(tampered));
@@ -108,7 +111,7 @@ class GroupSessionTest {
         var request = bobDevice.issueKeyPackage();
         var commit = alice.prepareAdd(request.getKeyPackage());
         alice.applyCommit(commit.getCommit());
-        return new Pair(alice, request.acceptWelcome(alice.getGroupId(), "alice", commit.getWelcome()));
+        return new Pair().setAlice(alice).setBob(request.acceptWelcome(alice.getGroupId(), "alice", commit.getWelcome()));
     }
 
     private byte[] bytes(String message) {
@@ -116,8 +119,9 @@ class GroupSessionTest {
     }
 
     @Data
+    @Accessors(chain = true)
     private static final class Pair {
-        private final GroupSession alice;
-        private final GroupSession bob;
+        private GroupSession alice;
+        private GroupSession bob;
     }
 }

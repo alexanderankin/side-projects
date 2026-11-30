@@ -13,7 +13,7 @@ public final class FileServerStore implements ServerStore {
 
     @Override
     public ServerState load() {
-        return file.load(ServerState.empty());
+        return file.load(new ServerState());
     }
 
     @Override

@@ -37,7 +37,10 @@ class ClientServerTest {
             alice.sync();
             alice.send(group, "after update");
 
-            assertEquals(List.of("before update", "after update"), bob.sync().stream().map(ClientState.Message::getText).toList());
+            var received = bob.sync();
+            assertEquals(List.of("before update", "after update"), received.stream().map(ClientState.Message::getText).toList());
+            received.getFirst().setText("changed outside the client");
+            assertEquals(List.of("before update", "after update"), bob.history().stream().map(ClientState.Message::getText).toList());
             assertEquals(List.of("alice", "alice"), bob.history().stream().map(ClientState.Message::getSender).toList());
             assertEquals(List.of(group), bob.groups());
             assertEquals(List.of(), bob.sync());

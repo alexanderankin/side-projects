@@ -41,7 +41,7 @@ public final class GroupSession {
     private final byte[] signaturePrivateKey;
     private Epoch current;
     private Group stagedGroup;
-    private PreparedCommit stagedCommit;
+    private byte[] stagedCommit;
 
     GroupSession(CipherSuite suite, AuthenticationService authentication, byte[] signaturePrivateKey,
                  Group group, GroupContext context) throws Exception {
@@ -141,10 +141,10 @@ public final class GroupSession {
                 message.welcome = result.message.welcome;
                 welcome = MlsWire.encode(message);
             }
-            var prepared = new PreparedCommit(epoch.group.getEpoch(), MlsWire.encode(result.message), welcome);
+            byte[] commit = MlsWire.encode(result.message);
             stagedGroup = result.group;
-            stagedCommit = prepared;
-            return prepared;
+            stagedCommit = commit;
+            return new PreparedCommit().setBaseEpoch(epoch.group.getEpoch()).setCommit(commit).setWelcome(welcome);
         } catch (Exception e) {
             throw new MlsException("Commit preparation failed", e);
         }
@@ -167,7 +167,7 @@ public final class GroupSession {
                     // The old epoch can authenticate the Remove. The removed leaf cannot confirm the new epoch.
                     current = null;
                 } else {
-                    boolean ownCommit = stagedCommit != null && Arrays.equals(wire, stagedCommit.getCommit());
+                    boolean ownCommit = Arrays.equals(wire, stagedCommit);
                     Group next = epoch.group.handle(auth, ownCommit ? stagedGroup : null, MEMBER_COMMIT);
                     current = new Epoch(next, next.getGroupInfo(false).groupInfo.getGroupContext());
                 }
@@ -214,8 +214,8 @@ public final class GroupSession {
                 var sender = verifySender(epoch, auth);
                 var content = auth.getContent();
                 epoch.keys.consumeReceived(content.getSender().getSender());
-                return new ReceivedMessage(Credentials.deviceId(sender),
-                        content.getAuthenticated_data(), content.getContentBytes());
+                return new ReceivedMessage().setSender(Credentials.deviceId(sender))
+                        .setAuthenticatedData(content.getAuthenticated_data()).setPlaintext(content.getContentBytes());
             } catch (MlsException e) {
                 throw e;
             } catch (Exception e) {

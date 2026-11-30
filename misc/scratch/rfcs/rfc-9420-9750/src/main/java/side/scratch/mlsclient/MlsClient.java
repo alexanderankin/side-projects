@@ -1,10 +1,12 @@
 package side.scratch.mlsclient;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 import side.scratch.mls.CipherSuite;
 import side.scratch.mls.GroupSession;
 import side.scratch.mls.JoinRequest;
 import side.scratch.mls.MlsDevice;
+import side.scratch.mls.PreparedCommit;
 import side.scratch.mlsdelivery.Delivery;
 import side.scratch.mlsdelivery.DeliveryEncoding;
 import side.scratch.mlsdelivery.DeliveryService;
@@ -42,8 +44,8 @@ public final class MlsClient {
         state = store.load();
         if (state == null) {
             device = new MlsDevice(id, suite, this::isTrusted);
-            state = new ClientState(id, suite, DeliveryEncoding.encode(device.exportSignaturePrivateKey()),
-                    Map.of(), 0, List.of());
+            state = new ClientState().setDevice(id).setSuite(suite)
+                    .setPrivateKey(DeliveryEncoding.encode(device.exportSignaturePrivateKey()));
             store.save(state);
         } else {
             if (!state.getDevice().equals(id) || state.getSuite() != suite) {
@@ -65,8 +67,7 @@ public final class MlsClient {
         if (previous != null && !previous.equals(canonical)) {
             throw new IllegalArgumentException("A different key is already pinned for " + other);
         }
-        var next = new ClientState(state.getDevice(), state.getSuite(), state.getPrivateKey(), trusted,
-                state.getCursor(), state.getHistory());
+        var next = state.copy().setTrustedKeys(trusted);
         store.save(next);
         state = next;
         unsaved = false;
@@ -118,27 +119,30 @@ public final class MlsClient {
             throw new IllegalStateException("No available KeyPackage for " + other);
         }
         var prepared = session.prepareAdd(other, DeliveryEncoding.decode(wire));
-        publish(group, new Publication.Commit(id(), device.getId(), prepared.getBaseEpoch(),
-                DeliveryEncoding.encode(prepared.getCommit()), other, null, DeliveryEncoding.encode(prepared.getWelcome())), null);
+        publish(group, commit(prepared).setAdded(other).setWelcome(DeliveryEncoding.encode(prepared.getWelcome())), null);
     }
 
     public void remove(String group, String other) {
         var prepared = ready(group).prepareRemove(other);
-        publish(group, new Publication.Commit(id(), device.getId(), prepared.getBaseEpoch(),
-                DeliveryEncoding.encode(prepared.getCommit()), null, other, null), null);
+        publish(group, commit(prepared).setRemoved(other), null);
     }
 
     public void update(String group) {
         var prepared = ready(group).prepareUpdate();
-        publish(group, new Publication.Commit(id(), device.getId(), prepared.getBaseEpoch(),
-                DeliveryEncoding.encode(prepared.getCommit()), null, null, null), null);
+        publish(group, commit(prepared), null);
     }
 
     public void send(String group, String text) {
         GroupSession session = ready(group);
         byte[] wire = session.encrypt(text.getBytes(StandardCharsets.UTF_8), new byte[0]);
-        publish(group, new Publication.Application(id(), device.getId(), session.getEpoch(),
-                DeliveryEncoding.encode(wire)), new ClientState.Message(group, device.getId(), text));
+        var application = new Publication.Application().setId(id()).setSender(device.getId())
+                .setEpoch(session.getEpoch()).setWire(DeliveryEncoding.encode(wire));
+        publish(group, application, new ClientState.Message().setGroupId(group).setSender(device.getId()).setText(text));
+    }
+
+    private Publication.Commit commit(PreparedCommit prepared) {
+        return new Publication.Commit().setId(id()).setSender(device.getId()).setEpoch(prepared.getBaseEpoch())
+                .setWire(DeliveryEncoding.encode(prepared.getCommit()));
     }
 
     private GroupSession ready(String group) {
@@ -163,7 +167,7 @@ public final class MlsClient {
         if (publication instanceof Publication.Commit) {
             awaitingCommits.add(group);
         }
-        pendingPublication = new Outgoing(group, publication, message);
+        pendingPublication = new Outgoing().setGroup(group).setPublication(publication).setMessage(message);
         if (!flushPublication()) {
             throw new IllegalStateException("Publication lost ordering. Run sync before trying again");
         }
@@ -229,16 +233,16 @@ public final class MlsClient {
             return null;
         }
         var opened = session.decrypt(wire);
-        return new ClientState.Message(id, opened.getSender(), new String(opened.getPlaintext(), StandardCharsets.UTF_8));
+        return new ClientState.Message().setGroupId(id).setSender(opened.getSender())
+                .setText(new String(opened.getPlaintext(), StandardCharsets.UTF_8));
     }
 
     private void mark(long cursor, ClientState.Message message) {
         var history = new ArrayList<>(state.getHistory());
         if (message != null) {
-            history.add(message);
+            history.add(message.copy());
         }
-        state = new ClientState(state.getDevice(), state.getSuite(), state.getPrivateKey(),
-                state.getTrustedKeys(), cursor, history);
+        state = state.copy().setCursor(cursor).setHistory(history);
         unsaved = true;
         savePending();
     }
@@ -251,7 +255,7 @@ public final class MlsClient {
     }
 
     public List<ClientState.Message> history() {
-        return state.getHistory();
+        return state.getHistory().stream().map(ClientState.Message::copy).toList();
     }
 
     public List<String> groups() {
@@ -259,9 +263,10 @@ public final class MlsClient {
     }
 
     @Data
+    @Accessors(chain = true)
     private static final class Outgoing {
-        private final String group;
-        private final Publication publication;
-        private final ClientState.Message message;
+        private String group;
+        private Publication publication;
+        private ClientState.Message message;
     }
 }

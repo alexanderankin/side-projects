@@ -2,26 +2,32 @@ package side.scratch.mls;
 
 import lombok.Data;
 import lombok.ToString;
+import lombok.experimental.Accessors;
 
 /**
  * Publish the Commit through an ordered delivery service before releasing its optional Welcome.
  */
 @Data
+@Accessors(chain = true)
 @ToString(onlyExplicitlyIncluded = true)
 public final class PreparedCommit {
     @ToString.Include
-    private final long baseEpoch;
-    private final byte[] commit;
-    private final byte[] welcome;
+    private long baseEpoch;
+    private byte[] commit;
+    private byte[] welcome;
 
-    PreparedCommit(long baseEpoch, byte[] commit, byte[] welcome) {
-        this.baseEpoch = baseEpoch;
-        this.commit = commit.clone();
+    public PreparedCommit setCommit(byte[] commit) {
+        this.commit = commit == null ? null : commit.clone();
+        return this;
+    }
+
+    public PreparedCommit setWelcome(byte[] welcome) {
         this.welcome = welcome == null ? null : welcome.clone();
+        return this;
     }
 
     public byte[] getCommit() {
-        return commit.clone();
+        return commit == null ? null : commit.clone();
     }
 
     public byte[] getWelcome() {

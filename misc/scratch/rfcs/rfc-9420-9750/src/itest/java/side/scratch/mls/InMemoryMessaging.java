@@ -1,6 +1,7 @@
 package side.scratch.mls;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 import java.nio.charset.StandardCharsets;
 import java.util.ArrayDeque;
@@ -46,7 +47,7 @@ final class InMemoryMessaging {
 
         // Includes the author and anyone being removed. The new member starts at its Welcome.
         for (String recipient : author.getMembers()) {
-            mailboxes.get(recipient).add(new Delivery(true, prepared.getCommit()));
+            mailboxes.get(recipient).add(new Delivery().setCommit(true).setWire(prepared.getCommit()));
         }
         orderedEpoch++;
         return true;
@@ -59,7 +60,7 @@ final class InMemoryMessaging {
         byte[] wire = session.encrypt(bytes(plaintext), new byte[0]);
         for (String recipient : session.getMembers()) {
             if (!sender.equals(recipient)) {
-                mailboxes.get(recipient).add(new Delivery(false, wire));
+                mailboxes.get(recipient).add(new Delivery().setWire(wire));
             }
         }
     }
@@ -96,8 +97,9 @@ final class InMemoryMessaging {
     }
 
     @Data
+    @Accessors(chain = true)
     private static final class Delivery {
-        private final boolean commit;
-        private final byte[] wire;
+        private boolean commit;
+        private byte[] wire;
     }
 }

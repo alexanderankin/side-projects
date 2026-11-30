@@ -1,69 +1,82 @@
 package side.scratch.mlsserver;
 
 import lombok.Data;
+import lombok.experimental.Accessors;
 import side.scratch.mlsdelivery.Delivery;
 import side.scratch.mlsdelivery.Publication;
 
-import java.beans.ConstructorProperties;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 
 @Data
+@Accessors(chain = true)
 public final class ServerState {
-    private final Map<String, Group> groups;
-    private final Map<String, KeyPackage> packages;
-    private final List<Mail> mailbox;
-    private final Map<String, Accepted> accepted;
+    private Map<String, Group> groups = Map.of();
+    private Map<String, KeyPackage> packages = Map.of();
+    private List<Mail> mailbox = List.of();
+    private Map<String, Accepted> accepted = Map.of();
 
-    @ConstructorProperties({"groups", "packages", "mailbox", "accepted"})
-    public ServerState(Map<String, Group> groups, Map<String, KeyPackage> packages, List<Mail> mailbox,
-                       Map<String, Accepted> accepted) {
+    public ServerState setGroups(Map<String, Group> groups) {
         this.groups = Map.copyOf(groups);
+        return this;
+    }
+
+    public ServerState setPackages(Map<String, KeyPackage> packages) {
         this.packages = Map.copyOf(packages);
+        return this;
+    }
+
+    public ServerState setMailbox(List<Mail> mailbox) {
         this.mailbox = List.copyOf(mailbox);
+        return this;
+    }
+
+    public ServerState setAccepted(Map<String, Accepted> accepted) {
         this.accepted = Map.copyOf(accepted);
+        return this;
     }
 
-    public static ServerState empty() {
-        return new ServerState(Map.of(), Map.of(), List.of(), Map.of());
+    ServerState copy() {
+        return new ServerState().setGroups(groups).setPackages(packages).setMailbox(mailbox).setAccepted(accepted);
     }
 
     @Data
+    @Accessors(chain = true)
     public static final class Group {
-        private final String creator;
-        private final long epoch;
-        private final Set<String> members;
+        private String creator;
+        private long epoch;
+        private Set<String> members = Set.of();
 
-        @ConstructorProperties({"creator", "epoch", "members"})
-        public Group(String creator, long epoch, Set<String> members) {
-            this.creator = creator;
-            this.epoch = epoch;
+        public Group setMembers(Set<String> members) {
             this.members = Set.copyOf(members);
+            return this;
         }
     }
 
     @Data
+    @Accessors(chain = true)
     public static final class KeyPackage {
-        private final String wire;
-        private final Set<String> spent;
+        private String wire;
+        private Set<String> spent = Set.of();
 
-        @ConstructorProperties({"wire", "spent"})
-        public KeyPackage(String wire, Set<String> spent) {
-            this.wire = wire;
+        public KeyPackage setSpent(Set<String> spent) {
             this.spent = Set.copyOf(spent);
+            return this;
         }
     }
 
     @Data
+    @Accessors(chain = true)
     public static final class Mail {
-        private final String recipient;
-        private final Delivery delivery;
+        private String recipient;
+        private Delivery delivery;
     }
 
     @Data
+    @Accessors(chain = true)
     public static final class Accepted {
-        private final String groupId;
-        private final Publication publication;
+        private String groupId;
+        private Publication publication;
     }
 }

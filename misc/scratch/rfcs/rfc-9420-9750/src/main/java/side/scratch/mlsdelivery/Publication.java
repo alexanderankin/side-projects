@@ -3,6 +3,7 @@ package side.scratch.mlsdelivery;
 import com.fasterxml.jackson.annotation.JsonSubTypes;
 import com.fasterxml.jackson.annotation.JsonTypeInfo;
 import lombok.Data;
+import lombok.experimental.Accessors;
 
 @JsonTypeInfo(use = JsonTypeInfo.Id.NAME, property = "type")
 @JsonSubTypes({
@@ -18,22 +19,37 @@ public sealed interface Publication permits Publication.Application, Publication
 
     String getWire();
 
+    Publication copy();
+
     @Data
+    @Accessors(chain = true)
     final class Application implements Publication {
-        private final String id;
-        private final String sender;
-        private final long epoch;
-        private final String wire;
+        private String id;
+        private String sender;
+        private long epoch;
+        private String wire;
+
+        @Override
+        public Application copy() {
+            return new Application().setId(id).setSender(sender).setEpoch(epoch).setWire(wire);
+        }
     }
 
     @Data
+    @Accessors(chain = true)
     final class Commit implements Publication {
-        private final String id;
-        private final String sender;
-        private final long epoch;
-        private final String wire;
-        private final String added;
-        private final String removed;
-        private final String welcome;
+        private String id;
+        private String sender;
+        private long epoch;
+        private String wire;
+        private String added;
+        private String removed;
+        private String welcome;
+
+        @Override
+        public Commit copy() {
+            return new Commit().setId(id).setSender(sender).setEpoch(epoch).setWire(wire)
+                    .setAdded(added).setRemoved(removed).setWelcome(welcome);
+        }
     }
 }
