@@ -53,8 +53,7 @@ public final class DoubleRatchet {
         return KeyPairGenerator.getInstance("X25519").generateKeyPair();
     }
 
-    public static DoubleRatchet initiator(byte[] sharedSecret, PublicKey responderPublicKey)
-            throws GeneralSecurityException {
+    public static DoubleRatchet initiator(byte[] sharedSecret, PublicKey responderPublicKey) {
         var ratchet = new DoubleRatchet(sharedSecret, generateRatchetKeyPair());
         ratchet.remoteDh = responderPublicKey;
         byte[] derived = rootStep(ratchet.rootKey, ratchet.localDh, ratchet.remoteDh);
@@ -67,7 +66,7 @@ public final class DoubleRatchet {
         return new DoubleRatchet(sharedSecret, initialKeyPair);
     }
 
-    public synchronized Message encrypt(byte[] plaintext, byte[] associatedData) throws GeneralSecurityException {
+    public synchronized Message encrypt(byte[] plaintext, byte[] associatedData) {
         if (sendingChain == null || sent == Integer.MAX_VALUE) {
             throw new IllegalStateException("A sending chain is unavailable or exhausted");
         }
@@ -80,13 +79,13 @@ public final class DoubleRatchet {
         return new Message().setHeader(header).setCiphertext(ciphertext);
     }
 
-    public synchronized byte[] decrypt(Message message, byte[] associatedData) throws GeneralSecurityException {
+    public synchronized byte[] decrypt(Message message, byte[] associatedData) {
         Header header = message.getHeader();
         if (!Objects.equals(remoteDh, header.getRatchetKey())) {
             return receiveNewChain(message, associatedData);
         }
         if (receivingChain == null || received == Integer.MAX_VALUE || header.getMessageNumber() != received) {
-            throw new GeneralSecurityException("Expected the next message in the receiving chain");
+            throw new IllegalStateException("Expected the next message in the receiving chain");
         }
 
         byte[] plaintext = crypt(Cipher.DECRYPT_MODE, receivingChain, header, associatedData, message.getCiphertext());
@@ -95,10 +94,10 @@ public final class DoubleRatchet {
         return plaintext;
     }
 
-    private byte[] receiveNewChain(Message message, byte[] associatedData) throws GeneralSecurityException {
+    private byte[] receiveNewChain(Message message, byte[] associatedData) {
         Header header = message.getHeader();
         if (header.getMessageNumber() != 0 || header.getPreviousChainLength() != received) {
-            throw new GeneralSecurityException("Expected all messages from the previous chain and message zero of the new chain");
+            throw new IllegalStateException("Expected all messages from the previous chain and message zero of the new chain");
         }
 
         // First DH step opens the incoming chain under our current private key.
@@ -126,12 +125,16 @@ public final class DoubleRatchet {
         return plaintext;
     }
 
-    private static byte[] rootStep(byte[] rootKey, KeyPair local, PublicKey remote) throws GeneralSecurityException {
+    @SneakyThrows
+    private static byte[] rootStep(byte[] rootKey, KeyPair local, PublicKey remote) {
         var dh = KeyAgreement.getInstance("X25519");
         dh.init(local.getPrivate());
         dh.doPhase(remote, true);
-        return KDF.getInstance("HKDF-SHA256").deriveData(HKDFParameterSpec.ofExtract()
-                .addSalt(rootKey).addIKM(dh.generateSecret()).thenExpand(ROOT_INFO, 2 * KEY_BYTES));
+        return KDF.getInstance("HKDF-SHA256")
+                .deriveData(HKDFParameterSpec.ofExtract()
+                        .addSalt(rootKey)
+                        .addIKM(dh.generateSecret())
+                        .thenExpand(ROOT_INFO, 2 * KEY_BYTES));
     }
 
     private static byte[] rootKey(byte[] derived) {
@@ -142,14 +145,15 @@ public final class DoubleRatchet {
         return Arrays.copyOfRange(derived, KEY_BYTES, 2 * KEY_BYTES);
     }
 
-    private static byte[] chainStep(byte[] chain, byte label) throws GeneralSecurityException {
+    @SneakyThrows
+    private static byte[] chainStep(byte[] chain, byte label) {
         var mac = Mac.getInstance("HmacSHA256");
         mac.init(new SecretKeySpec(chain, "HmacSHA256"));
         return mac.doFinal(new byte[]{label});
     }
 
-    private static byte[] crypt(int mode, byte[] chain, Header header, byte[] associatedData, byte[] input)
-            throws GeneralSecurityException {
+    @SneakyThrows
+    private static byte[] crypt(int mode, byte[] chain, Header header, byte[] associatedData, byte[] input) {
         byte[] messageKey = chainStep(chain, MESSAGE_KEY);
         var cipher = Cipher.getInstance("AES/GCM/NoPadding");
         // Each message gets a fresh key, so the sample uses a fixed nonce.

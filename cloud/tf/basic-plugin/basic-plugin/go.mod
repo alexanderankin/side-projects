@@ -1,6 +1,6 @@
 module terraform-provider-basic-plugin
 
-go 1.21.0
+go 1.27.4
 
 require github.com/hashicorp/terraform-plugin-framework v1.4.2
 
