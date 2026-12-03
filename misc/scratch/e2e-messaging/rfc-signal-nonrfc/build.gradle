@@ -1,0 +1,14 @@
+plugins {
+    id 'spring-conventions'
+    id 'picocli-conventions'
+}
+
+dependencies {
+    // no networking yet!
+    // implementation 'org.springframework.boot:spring-boot-starter-webmvc'
+    // implementation 'org.springframework.boot:spring-boot-starter-restclient'
+    implementation 'org.springframework.boot:spring-boot-starter-logging'
+    implementation 'org.springframework.boot:spring-boot-starter-validation'
+    implementation 'org.springframework.boot:spring-boot-starter-json'
+    implementation 'info.ankin.projects:picocli-logback-level-mixin:0.0.2'
+}
