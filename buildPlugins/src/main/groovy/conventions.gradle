@@ -84,6 +84,8 @@ dependencies {
                 ['org.apache.commons:commons-lang3', '3.21.0'],
                 ['info.ankin.projects:picocli-logback-level-mixin', '0.0.3'],
                 ['info.ankin.projects:exec', '0.0.2'],
+                // https://mvnrepository.com/artifact/org.springdoc/springdoc-openapi-starter-webmvc-ui/3.2.1
+                ['org.springdoc:springdoc-openapi-starter-webmvc-ui', '3.2.1']
         ].each { l ->
             ['implementation'].each { String c ->
                 add(c, l.getFirst()) {
