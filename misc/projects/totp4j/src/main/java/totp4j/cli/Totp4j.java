@@ -162,6 +162,9 @@ public class Totp4j {
         @Parameters(paramLabel = "name", completionCandidates = TokenNamesGenerator.class)
         String name;
 
+        @Option(names = {"-q", "--quiet"})
+        boolean quiet;
+
         // boolean follow; // todo
 
         @Override
@@ -181,7 +184,11 @@ public class Totp4j {
                             "token entry was saved to storage, but is missing 'token' field"));
 
             OtpGenerator.Password password = new OtpGenerator().generate(token, Instant.now(), length);
-            System.out.printf("%s (%s seconds remaining)%n", password.getCode(), password.getRemainingTime());
+            if (quiet) {
+                System.out.println(password.getCode());
+            } else {
+                System.out.printf("%s (%s seconds remaining)%n", password.getCode(), password.getRemainingTime());
+            }
         }
     }
 }
