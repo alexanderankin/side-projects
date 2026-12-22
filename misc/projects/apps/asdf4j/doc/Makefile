@@ -11,7 +11,7 @@ help:
 	@echo "make clean  Remove the generated site"
 
 init:
-	uv sync --locked
+	uv sync
 
 serve:
 	$(MKDOCS) serve --dev-addr $(ADDR)
