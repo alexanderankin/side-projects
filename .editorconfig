@@ -20,7 +20,7 @@ ij_any_for_brace_force = always
 ij_any_if_brace_force = always
 ij_any_while_brace_force = always
 
-[{*.sh,*.yml,*.yaml,*.hcl,*.tf}]
+[{*.sh,*.yml,*.yaml,*.hcl,*.tf,*.json}]
 tab_width = 2
 indent_size = 2
 ij_shell_tab_width = 2
