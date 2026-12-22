@@ -4,75 +4,120 @@ import asdf.model.AsdfConfig;
 import asdf.model.AsdfConfig.AsdfConfigReader;
 import asdf.model.AsdfInfo;
 import asdf.model.AsdfVersionProvider;
-import tools.jackson.databind.json.JsonMapper;
+import asdf.plugin.Plugins;
+import info.ankin.projects.system.exec.Exec;
 import lombok.Getter;
-import lombok.RequiredArgsConstructor;
-import lombok.extern.slf4j.Slf4j;
+import tools.jackson.databind.json.JsonMapper;
 
 import java.nio.file.Path;
-import java.util.Arrays;
 import java.util.List;
+import java.util.Map;
 
-@Slf4j
-@RequiredArgsConstructor
 @Getter
 public class Asdf {
     final JsonMapper jsonMapper;
+    final Exec exec;
     final AsdfConfigReader asdfConfigReader;
     final AsdfConfig asdfConfig;
     final AsdfConfig fromCli;
+    final Plugins plugins;
+    final ToolVersions toolVersions;
+    final Installations installations;
+    final Shims shims;
+    final ToolCommands commands;
 
     public Asdf(AsdfConfig fromCli) {
+        this(fromCli, Path.of(""), Path.of(System.getProperty("user.home")));
+    }
+
+    Asdf(AsdfConfig fromCli, Path cwd, Path home) {
         this.fromCli = fromCli;
         jsonMapper = JsonMapper.builder().findAndAddModules().build();
+        exec = new Exec();
         asdfConfigReader = new AsdfConfigReader(jsonMapper);
         asdfConfig = asdfConfigReader.read(fromCli);
+        plugins = new Plugins(asdfConfig, exec);
+        toolVersions = new ToolVersions(cwd, home, asdfConfig.getToolVersionsFilename(), System.getenv());
+        installations = new Installations(asdfConfig, plugins);
+        shims = new Shims(asdfConfig, plugins, installations);
+        commands = new ToolCommands(exec, installations, shims);
     }
 
     public AsdfInfo info() {
         return new AsdfInfo()
-                .setVersion(Arrays.stream(new AsdfVersionProvider().getVersion()).findAny().orElse(null))
+                .setVersion(new AsdfVersionProvider().getVersion()[0])
                 .setEffectiveConfig(asdfConfig)
                 .setConfigFromEnv(asdfConfigReader.fromEnv())
                 .setConfigFromCli(fromCli)
                 .setInstalledPlugins(readPlugins());
     }
 
+    public List<AsdfInfo.InstalledPlugin> readPlugins() {
+        return plugins.names().stream().map(plugins::info).toList();
+    }
+
     public void addPlugin(String name, String url) {
-        validatePluginName(name);
-        validatePluginDoesNotExist(name);
-
-        if (url == null)
-            throw new UnsupportedOperationException("do not support the index yet");
-
-        gitClone(asdfConfig.getDataDir().resolve("plugins").resolve(name), url);
-        // todo hooks
+        plugins.add(name, url);
     }
 
-    // todo very important decision to make - do i just require git as a pre-requisite and stay lean? or bundle jgit
-    void gitClone(Path folder, String remoteUrl) {
-        var ignored = folder.toFile().mkdirs();
-        Exec.INSTANCE.execWithInheritedIo(Exec.Config.builder()
-                .command("git")
-                .command("clone")
-                .command(remoteUrl)
-                .command(folder.toString())
-                .build());
+    public void updatePlugin(String name, String ref) {
+        plugins.update(name, ref);
+        shims.rebuild(name);
     }
 
-    void validatePluginDoesNotExist(String name) {
-        if (asdfConfig.getDataDir().resolve(name).toFile().exists())
-            throw new IllegalStateException("plugin " + name + " already exists");
+    public void removePlugin(String name) {
+        plugins.remove(name);
+        shims.rebuild(name);
     }
 
-    void validatePluginName(String name) {
-        String regex = "^[a-z0-9_-]{1,200}$";
-        if (!name.matches(regex)) {
-            throw new IllegalArgumentException("invalid name, must match " + regex);
+    public Map<String, ToolVersions.Selection> current(String name) {
+        var selections = toolVersions.current(plugins.names());
+        if (name == null) {
+            return selections;
+        }
+        var selected = selections.get(FilesSupport.pluginName(name));
+        if (selected == null) {
+            throw new IllegalArgumentException("No version set for " + name);
+        }
+        return Map.of(name, selected);
+    }
+
+    public Path set(String name, List<String> versions, ToolVersions.Target target) {
+        var resolved = versions.stream().map(v -> installations.resolve(name, v)).toList();
+        return toolVersions.set(name, resolved, target);
+    }
+
+    public void install(String name, String version) {
+        if (version != null) {
+            installVersions(name, List.of(version));
+            return;
+        }
+        var selections = current(name);
+        if (selections.isEmpty()) {
+            throw new IllegalArgumentException("No versions configured in " + asdfConfig.getToolVersionsFilename());
+        }
+        selections.forEach((plugin, selection) -> installVersions(plugin, selection.getVersions()));
+    }
+
+    private void installVersions(String name, List<String> versions) {
+        for (String version : versions) {
+            String resolved = installations.resolve(name, version);
+            if (installations.install(name, resolved)) {
+                shims.rebuild(name);
+            }
         }
     }
 
-    public List<AsdfInfo.InstalledPlugin> readPlugins() {
-        throw new UnsupportedOperationException();
+    public void uninstall(String name, String version) {
+        installations.uninstall(name, version);
+        shims.rebuild(name);
+    }
+
+    public ToolCommands.Command which(String command) {
+        return commands.find(command, current(null));
+    }
+
+    public void exec(String command, List<String> args) {
+        commands.run(which(command), args);
     }
 }

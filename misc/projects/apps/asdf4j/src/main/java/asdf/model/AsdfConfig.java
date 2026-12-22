@@ -10,22 +10,20 @@ import lombok.Data;
 import lombok.RequiredArgsConstructor;
 import lombok.SneakyThrows;
 import lombok.experimental.Accessors;
-import lombok.extern.slf4j.Slf4j;
 
 import java.net.URI;
 import java.nio.file.Path;
-import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.Map;
 
 @Data
 @Accessors(chain = true)
 @JsonIgnoreProperties(ignoreUnknown = true)
 public class AsdfConfig {
-    private static AsdfConfig DEFAULTS = new AsdfConfig()
+    private static final AsdfConfig DEFAULTS = new AsdfConfig()
             .setToolVersionsFilename(".tool-versions")
             .setDataDir(Path.of(System.getProperty("user.home"), ".asdf"))
-            // .setConfigFile(Path.of(System.getProperty("user.home"), ".config", "asdf4j.json"))
-            ;
+            .setConfigFile(Path.of(System.getProperty("user.home"), ".config", "asdf4j.json"));
 
     @JsonAlias("ASDF_TOOL_VERSIONS_FILENAME")
     String toolVersionsFilename;
@@ -40,6 +38,7 @@ public class AsdfConfig {
      */
     @JsonSerialize(using = SerDe.PathSerializer.class)
     @JsonDeserialize(using = SerDe.PathDeserializer.class)
+    @JsonAlias("ASDF4J_CONFIG_FILE")
     Path configFile;
 
     /**
@@ -47,7 +46,7 @@ public class AsdfConfig {
      */
     URI pluginIndexUrl = URI.create("https://github.com/asdf-vm/asdf-plugins.git");
 
-    transient AsdfSettings asdfSettings;
+    AsdfSettings asdfSettings;
 
     /**
      * things stored in the config file
@@ -57,15 +56,14 @@ public class AsdfConfig {
     @Accessors(chain = true)
     public static class AsdfSettings {
         private static final AsdfSettings DEFAULTS = new AsdfSettings()
-                .setAlwaysKeepDownload(false)
-                //
-                ;
+                .setAlwaysKeepDownload(false);
 
         /**
          * default false
          */
         Boolean alwaysKeepDownload;
 
+        // plugin short name repository not designed yet
         // /**
         //  * default true
         //  */
@@ -77,7 +75,6 @@ public class AsdfConfig {
         Integer concurrency;
     }
 
-    @Slf4j
     @RequiredArgsConstructor
     public static class AsdfConfigReader {
         private static final TypeReference<Map<String, Object>> MAP_TYPE_REFERENCE = new TypeReference<>() {
@@ -90,16 +87,18 @@ public class AsdfConfig {
 
         @SneakyThrows
         public AsdfConfig read(AsdfConfig cliArgumentValues) {
-            AsdfConfig combined = cliArgumentValues == null ? fromEnv() : combineWith(cliArgumentValues, fromEnv(), AsdfConfig.class);
-            AsdfConfig config = combineWith(combined, DEFAULTS, AsdfConfig.class);
+            var config = combineWith(fromEnv(), DEFAULTS, AsdfConfig.class);
+            if (cliArgumentValues != null)
+                config = combineWith(cliArgumentValues, config, AsdfConfig.class);
 
-            if (config.configFile != null) {
-                var file = config.configFile.toFile();
-                if (file.exists()) {
-                    AsdfSettings settings = jsonMapper.readValue(file, AsdfSettings.class);
-                    config.asdfSettings = combineWith(settings, AsdfSettings.DEFAULTS, AsdfSettings.class);
-                }
-            }
+            config.dataDir = config.dataDir.toAbsolutePath().normalize();
+            config.configFile = config.configFile.toAbsolutePath().normalize();
+            var file = config.configFile.toFile();
+            var settings = file.exists() ? jsonMapper.readValue(file, AsdfSettings.class) : new AsdfSettings();
+            config.asdfSettings = combineWith(settings, AsdfSettings.DEFAULTS, AsdfSettings.class);
+            var concurrency = config.asdfSettings.concurrency;
+            if (concurrency != null && concurrency < 1)
+                throw new IllegalArgumentException("concurrency must be positive");
             return config;
         }
 
@@ -108,21 +107,21 @@ public class AsdfConfig {
         }
 
         public AsdfConfig fromEnv(Map<String, String> env) {
-            AsdfConfig fromEnv = jsonMapper.convertValue(env, AsdfConfig.class);
-            log.trace("parsed asdf config from env: {}", fromEnv);
-            return fromEnv;
+            var values = new LinkedHashMap<String, String>();
+            for (String key : new String[]{"ASDF_TOOL_VERSIONS_FILENAME", "ASDF_DATA_DIR", "ASDF4J_CONFIG_FILE"}) {
+                if (env.containsKey(key) && !env.get(key).isBlank())
+                    values.put(key, env.get(key));
+            }
+            return jsonMapper.convertValue(values, AsdfConfig.class);
         }
 
-        public <T> T combineWith(T aConfig, T bConfig, Class<T> tClass) {
-            var aConfigMap = jsonMapper.convertValue(aConfig, MAP_TYPE_REFERENCE);
-            var bConfigMap = jsonMapper.convertValue(bConfig, MAP_TYPE_REFERENCE);
-            for (var entry : new ArrayList<>(aConfigMap.entrySet())) {
-                if (entry.getValue() == null)
-                    aConfigMap.put(entry.getKey(), bConfigMap.get(entry.getKey()));
-            }
-            T combined = jsonMapper.convertValue(aConfig, tClass);
-            log.trace("combined result {} from a: {} and b: {}", combined, aConfig, bConfig);
-            return combined;
+        public <T> T combineWith(T overrides, T defaults, Class<T> type) {
+            var merged = jsonMapper.convertValue(defaults, MAP_TYPE_REFERENCE);
+            jsonMapper.convertValue(overrides, MAP_TYPE_REFERENCE).forEach((key, value) -> {
+                if (value != null)
+                    merged.put(key, value);
+            });
+            return jsonMapper.convertValue(merged, type);
         }
     }
 }

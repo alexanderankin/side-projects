@@ -15,7 +15,7 @@ public enum SupportedPluginScript {
     LIST_ALL("list-all", Level.REQUIRED, "List all installable versions", List.of(), List.of()),
     DOWNLOAD("download", Level.RECOMMENDED, "Download source code or binary for the specified version", List.of(ASDF_INSTALL_TYPE, ASDF_INSTALL_VERSION, ASDF_INSTALL_PATH, ASDF_DOWNLOAD_PATH), List.of()),
     INSTALL("install", Level.REQUIRED, "Installs the specified version", List.of(ASDF_INSTALL_TYPE, ASDF_INSTALL_VERSION, ASDF_INSTALL_PATH, ASDF_CONCURRENCY), List.of(ASDF_DOWNLOAD_PATH)),
-    LATEST_STABLE("latest-stable", Level.RECOMMENDED, "List the latest stable version of the specified tool", List.of(ASDF_INSTALL_TYPE, ASDF_INSTALL_VERSION, ASDF_INSTALL_VERSION), List.of()),
+    LATEST_STABLE("latest-stable", Level.RECOMMENDED, "List the latest stable version of the specified tool", List.of(), List.of()),
     HELP_OVERVIEW("help.overview", Level.DEFAULT, "Output a general description about the plugin & tool", List.of(ASDF_INSTALL_TYPE, ASDF_INSTALL_VERSION, ASDF_INSTALL_PATH), List.of()),
     HELP_DEPS("help.deps", Level.DEFAULT, "Output a list of dependencies per Operating System", List.of(ASDF_INSTALL_TYPE, ASDF_INSTALL_VERSION, ASDF_INSTALL_PATH), List.of()),
     HELP_CONFIG("help.config", Level.DEFAULT, "Output plugin or tool configuration information", List.of(), List.of()),

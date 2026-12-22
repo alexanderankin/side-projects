@@ -1,0 +1,73 @@
+name: Release projects
+
+on:
+  push:
+    branches:
+      - 'main'
+    paths:
+      - 'misc/projects/**'
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  release-please:
+    if: github.ref == 'refs/heads/main'
+    runs-on: ubuntu-latest
+    concurrency: release-please-projects
+    outputs:
+      projects: ${{ steps.projects.outputs.matrix }}
+    steps:
+      - uses: googleapis/release-please-action@v4
+        id: release
+        with:
+          token: ${{ secrets.RELEASE_PLEASE_TOKEN }}
+          config-file: misc/projects/release-please-config.json
+          manifest-file: misc/projects/.release-please-manifest.json
+
+      - name: Collect released projects
+        id: projects
+        env:
+          RELEASES: ${{ toJSON(steps.release.outputs) }}
+        run: |
+          set -eux -o pipefail
+          matrix=$(jq -c '[
+            (.paths_released | fromjson[]) as $path | {
+              path: $path,
+              tag: .[$path + "--tag_name"],
+              version: .[$path + "--version"]
+            }
+          ]' <<< "$RELEASES")
+          echo "matrix=$matrix" >> "$GITHUB_OUTPUT"
+
+  release-artifacts:
+    needs: release-please
+    if: needs.release-please.outputs.projects != '[]'
+    strategy:
+      fail-fast: false
+      matrix:
+        include: ${{ fromJSON(needs.release-please.outputs.projects) }}
+    name: Package ${{ matrix.tag }}
+    runs-on: ubuntu-latest
+    env:
+      PROJECT_PATH: ${{ matrix.path }}
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/checkout@v6
+        with:
+          ref: refs/tags/${{ matrix.tag }}
+          persist-credentials: false
+      - uses: actions/setup-java@v5
+        with:
+          distribution: temurin
+          java-version: '25'
+      - uses: gradle/actions/setup-gradle@v6
+      - run: ./gradlew -p "${PROJECT_PATH}" distZip
+      - name: Upload distribution
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PROJECT_TAG: ${{ matrix.tag }}
+          PROJECT_VERSION: ${{ matrix.version }}
+        run: gh release upload ${PROJECT_TAG} ${PROJECT_PATH}/build/distributions/*-"${PROJECT_VERSION}".zip

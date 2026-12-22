@@ -15,7 +15,7 @@ public enum SupportedEnvVar {
     ASDF_PLUGIN_SOURCE_URL("the source URL of the plugin"),
     ASDF_PLUGIN_PREV_REF("previous git-ref of the plugin repo"),
     ASDF_PLUGIN_POST_REF("updated git-ref of the plugin repo"),
-    ASDF_CMD_FILE("resolves to the full path of the file being sourced{"),
+    ASDF_CMD_FILE("resolves to the full path of the file being sourced"),
     ;
     final String description;
 }
