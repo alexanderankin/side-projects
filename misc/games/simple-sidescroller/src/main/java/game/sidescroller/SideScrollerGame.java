@@ -189,6 +189,7 @@ public class SideScrollerGame extends SimpleApplication implements ActionListene
             }
 
             playerX += dx;
+            playerX = Math.clamp(playerX, 0, super.context.getFramebufferWidth() - ((Quad) player.getMesh()).getWidth());
 
             velocityY -= GRAVITY * tpf;
             playerY += velocityY * tpf;
